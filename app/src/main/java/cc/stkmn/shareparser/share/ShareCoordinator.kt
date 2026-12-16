@@ -64,7 +64,9 @@ class ShareCoordinator(context: Context) {
     fun matchingProfiles(payload: SharedPayload): List<Profile> = parser.matchingProfiles(payload, repository.profiles())
 
     fun profileChoices(payload: SharedPayload): List<Choice> =
-        matchingProfiles(payload).map { profile ->
+        profileChoices(matchingProfiles(payload))
+
+    fun profileChoices(matches: List<Profile>): List<Choice> = matches.map { profile ->
             Choice(
                 profileId = profile.id,
                 actionId = SELECT_PROFILE_ACTION_ID,
@@ -80,6 +82,10 @@ class ShareCoordinator(context: Context) {
         mode: ShareSelectionMode = ShareSelectionMode.APP
     ): List<Choice> {
         val profile = matchingProfiles(payload).firstOrNull { it.id == profileId } ?: return emptyList()
+        return choicesForMatch(payload, profile, mode)
+    }
+
+    private fun choicesForMatch(payload: SharedPayload, profile: Profile, mode: ShareSelectionMode): List<Choice> {
         val values = parser.extract(payload, profile)
         return profile.actions
             .filter(ActionRunPolicy::isSelectable)
@@ -107,9 +113,23 @@ class ShareCoordinator(context: Context) {
         mode: ShareSelectionMode = ShareSelectionMode.APP
     ): List<Choice> {
         val profileChoices = matchingProfiles(payload).flatMap { profile ->
-            choicesForProfile(payload, profile.id, mode)
+            choicesForMatch(payload, profile, mode)
         }
         return if (mode == ShareSelectionMode.APP) profileChoices + extraChoices(payload) else profileChoices
+    }
+
+    // Derive both lists from a single extraction per matching profile.
+    fun selection(payload: SharedPayload, matches: List<Profile>, mode: ShareSelectionMode): Pair<List<Choice>, List<Choice>> {
+        val available = matches.flatMap { choicesForMatch(payload, it, ShareSelectionMode.APP) }
+        val all = available + extraChoices(payload)
+        if (mode == ShareSelectionMode.APP) return all to all
+        val visible = matches.flatMap { profile ->
+            profile.actions.filter { action ->
+                if (mode == ShareSelectionMode.OVERLAY) actionShownInOverlay(action)
+                else actionShownInNotification(action)
+            }.map { profile.id to it.id }
+        }.toSet()
+        return all to available.filter { (it.profileId to it.actionId) in visible }
     }
 
     private fun extraChoices(payload: SharedPayload): List<Choice> {

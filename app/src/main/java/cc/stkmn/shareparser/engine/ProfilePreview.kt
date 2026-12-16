@@ -16,7 +16,8 @@ data class PreviewAction(
     val automaticWebhook: Boolean = false,
     val fields: Map<String,String> = emptyMap(),
     val children: List<String> = emptyList(),
-    val error: String = ""
+    val error: String = "",
+    val options: Map<String,String> = emptyMap()
 )
 data class ProfilePreview(
     val matches: Boolean,
@@ -24,8 +25,10 @@ data class ProfilePreview(
     val actions: List<PreviewAction>,
     val error: String = ""
 ) {
-    fun actionDigest(): String {
-        val encoded = Json.encodeToString(actions.map { it.copy(name = "") })
+    fun actionDigest(legacy: Boolean = false): String {
+        val encoded = Json.encodeToString(actions.map {
+            it.copy(name = "", options = if (legacy) emptyMap() else it.options)
+        })
         return MessageDigest.getInstance("SHA-256").digest(encoded.toByteArray())
             .joinToString("") { "%02x".format(it.toInt() and 255) }
     }
@@ -62,7 +65,13 @@ object ProfilePreviewEngine {
                     action is ProcessingAction.Webhook && action.mode==WebhookMode.ALWAYS,
                     fields,
                     if(action is ProcessingAction.Chain) action.actionIds else emptyList(),
-                    issue
+                    issue,
+                when (action) {
+                    is ProcessingAction.Url -> mapOf("openMode" to action.openMode.name)
+                    is ProcessingAction.Share -> mapOf("mime" to action.mimeType, "extension" to action.fileExtension,
+                        "asFile" to action.asFile.toString(), "fileMode" to action.fileMode.name)
+                    else -> emptyMap()
+                }
                 )
             }
             ProfilePreview(true,allValues.filterKeys { it in userKeys },actions)

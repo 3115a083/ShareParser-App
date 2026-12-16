@@ -1,6 +1,11 @@
 package cc.stkmn.shareparser
 
 import android.content.Intent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberCoroutineScope
+import cc.stkmn.shareparser.data.readProfileImport
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -129,7 +134,10 @@ private fun ShareParserApp(startIntent: Intent?, onIntentConsumed: () -> Unit) {
     var appSettings by remember { mutableStateOf(repository.settings()) }
     val editorMode = remember { EditorModeStore(context) }
     val pendingShareStore = remember { PendingShareStore(context) }
-    var profiles by remember { mutableStateOf(repository.profiles()) }
+    var profiles by remember { mutableStateOf(emptyList<Profile>()) }
+    val profileScope = rememberCoroutineScope()
+    var ready by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var screen by remember { mutableStateOf<Screen>(if (startIntent?.isFailureLink() == true) Screen.Failure else Screen.Home) }
     var importError by remember { mutableStateOf<String?>(null) }
     var editorDirty by remember { mutableStateOf(false) }
@@ -148,22 +156,54 @@ private fun ShareParserApp(startIntent: Intent?, onIntentConsumed: () -> Unit) {
         }
     }
 
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("Datei konnte nicht gelesen werden")
-                repository.import(text)
-            }.onSuccess {
-                profiles = repository.profiles()
-                screen = Screen.Editor(it)
+    suspend fun refreshProfiles() {
+        profiles = withContext(Dispatchers.IO) { repository.readProfiles() }
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            refreshProfiles()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            importError = "Profile nicht lesbar. Die gespeicherten Daten bleiben erhalten."
+        }
+        ready = true
+    }
+
+    fun changeProfiles(operation: () -> Profile?) {
+        if (busy) return
+        busy = true
+        profileScope.launch {
+            try {
+                val imported = withContext(Dispatchers.IO) { operation() }
+                refreshProfiles()
+                if (imported != null && screen == Screen.Home) screen = Screen.Editor(imported)
                 importError = null
-            }.onFailure {
-                importError = "Profil konnte nicht importiert werden: ${it.message}"
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: IllegalArgumentException) {
+                importError = "Ungültiges Profil oder Datei größer als 4 MiB."
+            } catch (_: Exception) {
+                importError = "Profil konnte nicht gelesen oder gespeichert werden."
+            } finally {
+                busy = false
             }
         }
     }
 
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) changeProfiles {
+            val text = context.contentResolver.openInputStream(uri)?.use { readProfileImport(it) }
+                ?: error("Datei konnte nicht gelesen werden")
+            repository.import(text)
+        }
+    }
+
+    if (!ready) return
+    if (busy) androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
+        androidx.compose.material3.CircularProgressIndicator()
+    }
     LaunchedEffect(startIntent) {
         if (startIntent == null) return@LaunchedEffect
         when {
@@ -265,12 +305,10 @@ private fun ShareParserApp(startIntent: Intent?, onIntentConsumed: () -> Unit) {
                         onCreate = { screen = Screen.Editor(null) },
                         onImport = { importLauncher.launch(arrayOf("application/json", "text/json", "text/plain")) },
                         onToggle = { profile, enabled ->
-                            repository.setEnabled(profile.id, enabled)
-                            profiles = repository.profiles()
+                            changeProfiles { repository.setEnabled(profile.id, enabled); null }
                         },
                         onDelete = { profile ->
-                            repository.delete(profile.id)
-                            profiles = repository.profiles()
+                            changeProfiles { repository.delete(profile.id); null }
                         }
                     )
                     Screen.Settings -> SettingsHomeScreen(
@@ -308,13 +346,13 @@ private fun ShareParserApp(startIntent: Intent?, onIntentConsumed: () -> Unit) {
                         onSaved = {
                             editorMode.clear()
                             editorDirty = false
-                            profiles = repository.profiles()
+                            changeProfiles { null }
                             screen = Screen.Home
                         },
                         onDeleted = {
                             editorMode.clear()
                             editorDirty = false
-                            profiles = repository.profiles()
+                            changeProfiles { null }
                             screen = Screen.Home
                         },
                         exitRequest = editorExitRequest,

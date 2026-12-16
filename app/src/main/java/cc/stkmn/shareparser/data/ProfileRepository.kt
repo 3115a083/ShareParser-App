@@ -20,22 +20,45 @@ class ProfileRepository(context: Context) {
     private val failureFile get() = File(appContext.filesDir, "failure.json")
     private val settingsFile get() = File(appContext.filesDir, "settings.json")
 
-    fun profiles(): List<Profile> = runCatching {
-        if (!file.exists()) emptyList() else json.decodeFromString<List<Profile>>(file.readText())
-    }.getOrDefault(emptyList())
-
-    fun save(profile: Profile) {
-        val updated = profiles().filterNot { it.id == profile.id } + profile
-        writeAtomic(file, json.encodeToString(updated))
+    fun readProfiles(): List<Profile> = synchronized(writeLock) {
+        val source = android.util.AtomicFile(file)
+        if (!file.exists() && !File(file.path + ".bak").exists()) emptyList()
+        else json.decodeFromString<List<Profile>>(source.readFully().decodeToString(throwOnInvalidSequence = true))
     }
 
-    fun setEnabled(id: String, enabled: Boolean) {
-        val profile = profiles().firstOrNull { it.id == id } ?: return
-        save(profile.copy(enabled = enabled))
+    // Read-only share paths fail closed. No writer may use this fallback.
+    fun profiles(): List<Profile> = try { readProfiles() } catch (_: Exception) { emptyList() }
+
+    private fun updateProfiles(change: (List<Profile>) -> List<Profile>) = synchronized(writeLock) {
+        val previous = readProfiles()
+        val updated = change(previous)
+        if (previous != updated) {
+            val storage = android.util.AtomicFile(file)
+            val bytes = json.encodeToString(updated).toByteArray()
+            val stream = storage.startWrite()
+            try {
+                stream.write(bytes)
+                stream.fd.sync()
+                storage.finishWrite(stream)
+            } catch (failure: Exception) {
+                storage.failWrite(stream)
+                throw failure
+            }
+            check(storage.readFully().contentEquals(bytes))
+        }
+    }
+
+    fun save(profile: Profile) = updateProfiles { profiles ->
+        profiles.filterNot { it.id == profile.id } + profile
+    }
+
+    fun setEnabled(id: String, enabled: Boolean) = updateProfiles { profiles ->
+        val profile = profiles.firstOrNull { it.id == id }
+        if (profile == null) profiles else profiles.filterNot { it.id == id } + profile.copy(enabled = enabled)
     }
 
     fun delete(id: String) {
-        writeAtomic(file, json.encodeToString(profiles().filterNot { it.id == id }))
+        updateProfiles { profiles -> profiles.filterNot { it.id == id } }
         ProfileExampleStore(appContext).delete(id)
     }
 

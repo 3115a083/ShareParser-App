@@ -509,6 +509,27 @@ internal fun ProfileEditorScreen(
         }
     }
 
+    var writing by remember { mutableStateOf(false) }
+    fun writeProfile(operation: () -> Unit, done: () -> Unit) {
+        if (writing) return
+        writing = true
+        navigationScope.launch {
+            try {
+                withContext(Dispatchers.IO) { operation() }
+                done()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                val message = "Profiländerung fehlgeschlagen. Bitte Speicher und Profildaten prüfen."
+                validationMessage = message
+                exitValidationError = message
+                showDeleteDialog = false
+            } finally {
+                writing = false
+            }
+        }
+    }
+
     if (showDeleteDialog && existing != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
@@ -516,15 +537,20 @@ internal fun ProfileEditorScreen(
             text = { Text("Das Profil '${existing.name}' wird dauerhaft gelöscht.") },
             confirmButton = {
                 Button(onClick = {
-                    repository.delete(existing.id)
-                    showDeleteDialog = false
-                    onDeleted()
+                    writeProfile({ repository.delete(existing.id) }) {
+                        showDeleteDialog = false
+                        onDeleted()
+                    }
                 }) { Text("Löschen") }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) { Text("Abbrechen") }
             }
         )
+    }
+
+    if (writing) androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
+        androidx.compose.material3.CircularProgressIndicator()
     }
 
     if (showExitDialog) {
@@ -554,10 +580,11 @@ internal fun ProfileEditorScreen(
                     val profile = buildProfile()
                     val error = validate(profile)
                     if (error == null) {
-                        repository.save(profile)
-                        exitValidationError = null
-                        showExitDialog = false
-                        onSaved()
+                        writeProfile({ repository.save(profile) }) {
+                            exitValidationError = null
+                            showExitDialog = false
+                            onSaved()
+                        }
                     } else {
                         validationMessage = error
                         exitValidationError = error
@@ -1488,8 +1515,7 @@ internal fun ProfileEditorScreen(
                     val profile = buildProfile()
                     val error = validate(profile)
                     if (error == null) {
-                        repository.save(profile)
-                        onSaved()
+                        writeProfile({ repository.save(profile) }, onSaved)
                     } else validationMessage = error
                 },
                 modifier = Modifier.fillMaxWidth()

@@ -65,16 +65,14 @@ class ShareReceiverActivity : ComponentActivity() {
         val coordinator = ShareCoordinator(this)
         val matches = withContext(Dispatchers.Default) { coordinator.matchingProfiles(payload) }
         coordinator.executeAlwaysWebhooks(payload, matches)
-        val settings = ProfileRepository(this).settings()
-        val allChoices = withContext(Dispatchers.Default) { coordinator.choices(payload, ShareSelectionMode.APP) }
-        val choices = withContext(Dispatchers.Default) { coordinator.choices(payload, settings.shareSelectionMode) }
+        val settings = withContext(Dispatchers.IO) { ProfileRepository(this@ShareReceiverActivity).settings() }
 
         if (matches.size > 1) {
             val pending = withContext(Dispatchers.IO) { pendingStore.put(payload) }
             when (settings.shareSelectionMode) {
                 ShareSelectionMode.APP -> openApp(pending.id)
                 ShareSelectionMode.NOTIFICATION -> {
-                    val profiles = withContext(Dispatchers.Default) { coordinator.profileChoices(payload) }
+                    val profiles = withContext(Dispatchers.Default) { coordinator.profileChoices(matches) }
                     if (!ShareSelectionNotifier.show(this, pending.id, profiles)) openApp(pending.id)
                 }
                 ShareSelectionMode.OVERLAY -> {
@@ -92,6 +90,9 @@ class ShareReceiverActivity : ComponentActivity() {
             return
         }
 
+        val (allChoices, choices) = withContext(Dispatchers.Default) {
+            coordinator.selection(payload, matches, settings.shareSelectionMode)
+        }
         if (allChoices.isEmpty() && matches.isNotEmpty()) {
             finish()
             return

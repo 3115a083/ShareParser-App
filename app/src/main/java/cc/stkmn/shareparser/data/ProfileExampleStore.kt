@@ -17,7 +17,8 @@ data class ProfileExample(
     val payload: SharedPayload,
     val expectedMatch: Boolean,
     val expectedValues: Map<String,String>,
-    val expectedActions: String
+    val expectedActions: String,
+    val digestVersion: Int = 1
 ) {
     fun differences(profile: Profile): List<String> {
         val actual=ProfilePreviewEngine.inspect(profile,payload)
@@ -27,7 +28,7 @@ data class ProfileExample(
             (expectedValues.keys+actual.values.keys).sorted().forEach { key ->
                 if(expectedValues[key]!=actual.values[key]) add("Variable geändert: "+key)
             }
-            if(actual.actionDigest()!=expectedActions) add("Aktionsplan geändert")
+            if(actual.actionDigest(legacy = digestVersion == 1)!=expectedActions) add("Aktionsplan geändert")
         }.take(20)
     }
 }
@@ -77,7 +78,7 @@ class ProfileExampleStore(context: Context) {
         require(json.encodeToString(payload).toByteArray().size<=64*1024) { "Beispiel ist größer als 64 KiB." }
         require(preview.error.isBlank()) { "Bitte zuerst die Vorschaufehler beheben." }
         return ProfileExample(label=label.trim().take(80).ifBlank { "Beispiel" },payload=payload,
-            expectedMatch=preview.matches,expectedValues=preview.values,expectedActions=preview.actionDigest())
+            expectedMatch=preview.matches,expectedValues=preview.values,expectedActions=preview.actionDigest(),digestVersion=2)
     }
     fun delete(profileId: String) = synchronized(lock) { file(profileId).delete() }
 }
