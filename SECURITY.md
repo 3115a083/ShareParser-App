@@ -4,9 +4,10 @@ ShareParser parses and transforms shared text locally. It has no analytics, ads,
 
 ## Permissions
 
-- `POST_NOTIFICATIONS` is used for short, silent processing warnings and failure notifications. Toast messages still work when notification permission is denied.
-- `READ_CALENDAR` is requested only when a profile specifies a target calendar by name. It is used to look up visible calendars such as `Arbeit`. ShareParser does not request calendar write permission and does not save events itself.
-- `INTERNET` is used only when the user configures a URL action to open inside ShareParser's optional WebView. Parsing, profiles, calendar preparation and external-browser URL actions do not require ShareParser to contact a server.
+- `POST_NOTIFICATIONS` supports warnings, errors and action selection.
+- `READ_CALENDAR` allows calendar discovery. Binding a target calendar can use `WRITE_CALENDAR` to insert an event directly.
+- `INTERNET` supports webhooks, the optional WebView and manual release checks via GitHub. Always-run webhooks can transmit extracted content automatically. Review imported profiles before sharing data.
+- `SYSTEM_ALERT_WINDOW` enables optional overlay selection.
 - Broad storage permissions are intentionally not requested.
 
 ## In-app WebView
@@ -18,6 +19,7 @@ Users can instead configure each URL action to open in the system browser.
 ## Local data
 
 - Profiles and app settings are stored in the app-private internal files directory.
+- Saved profile examples can include original shared text. They remain local and are excluded from profile exports.
 - The latest processing failure report is stored in the same app-private directory.
 - Incoming share intents are cleared after they are converted into the active UI payload.
 - Long-lived helpers retain only the Android application context, not an Activity context.

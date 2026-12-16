@@ -66,12 +66,12 @@ object ProfilePreviewEngine {
                     fields,
                     if(action is ProcessingAction.Chain) action.actionIds else emptyList(),
                     issue,
-                when (action) {
-                    is ProcessingAction.Url -> mapOf("openMode" to action.openMode.name)
-                    is ProcessingAction.Share -> mapOf("mime" to action.mimeType, "extension" to action.fileExtension,
-                        "asFile" to action.asFile.toString(), "fileMode" to action.fileMode.name)
-                    else -> emptyMap()
-                }
+                    when (action) {
+                        is ProcessingAction.Url -> mapOf("openMode" to action.openMode.name)
+                        is ProcessingAction.Share -> mapOf("mime" to action.mimeType, "extension" to action.fileExtension,
+                            "asFile" to action.asFile.toString(), "fileMode" to action.fileMode.name)
+                        else -> emptyMap()
+                    }
                 )
             }
             ProfilePreview(true,allValues.filterKeys { it in userKeys },actions)

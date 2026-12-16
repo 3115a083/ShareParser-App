@@ -242,10 +242,19 @@ internal fun ProfileEditorScreen(
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null && pendingExport.isNotBlank()) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(pendingExport) }
-                    ?: error("Datei konnte nicht geöffnet werden")
-            }.onFailure { validationMessage = "Export fehlgeschlagen: ${it.message}" }
+            val content = pendingExport
+            navigationScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+                            ?: error("Datei konnte nicht geöffnet werden")
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    validationMessage = "Export fehlgeschlagen. Bitte Ziel und Speicherplatz prüfen."
+                }
+            }
         }
     }
 

@@ -29,10 +29,8 @@ class ProfileRepository(context: Context) {
     // Read-only share paths fail closed. No writer may use this fallback.
     fun profiles(): List<Profile> = try { readProfiles() } catch (_: Exception) { emptyList() }
 
-    private fun updateProfiles(change: (List<Profile>) -> List<Profile>) = synchronized(writeLock) {
-        val previous = readProfiles()
-        val updated = change(previous)
-        if (previous != updated) {
+    private fun updateProfiles(change: (List<Profile>) -> List<Profile>) =
+        commitProfiles(writeLock, ::readProfiles, change) { updated ->
             val storage = android.util.AtomicFile(file)
             val bytes = json.encodeToString(updated).toByteArray()
             val stream = storage.startWrite()
@@ -46,7 +44,6 @@ class ProfileRepository(context: Context) {
             }
             check(storage.readFully().contentEquals(bytes))
         }
-    }
 
     fun save(profile: Profile) = updateProfiles { profiles ->
         profiles.filterNot { it.id == profile.id } + profile

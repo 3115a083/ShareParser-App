@@ -1,0 +1,1 @@
+Profiländerungen schützen vorhandene Daten bei Lesefehlern. JSON-Importe laufen im Hintergrund und sind auf 4 MiB begrenzt. Die Aktionsauswahl verwendet bereits ermittelte Treffer. Neue Profiltests erkennen Änderungen am Öffnungsmodus und an Dateieinstellungen.

@@ -1,0 +1,23 @@
+Categories:
+  - Text Editor
+License: Apache-2.0
+SourceCode: https://github.com/3115a083/ShareParser-App
+IssueTracker: https://github.com/3115a083/ShareParser-App/issues
+
+AutoName: ShareParser
+
+RepoType: git
+Repo: https://github.com/3115a083/ShareParser-App.git
+
+Builds:
+  - versionName: 0.4.4
+    versionCode: 18
+    commit: v0.4.4
+    subdir: app
+    gradle:
+      - light
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.4.4
+CurrentVersionCode: 18

@@ -1,0 +1,1 @@
+Profile changes protect stored data on read errors. JSON imports run in the background with a 4 MiB limit. Action selection reuses matching profiles. New profile checks detect changes to link opening and file output settings.

@@ -269,7 +269,7 @@ ShareParser has no analytics, ads, trackers, Play Services dependency or periodi
 
 Permissions are feature-specific:
 
-- `INTERNET` for webhooks and the optional in-app WebView
+- `INTERNET` for configured webhooks, the optional in-app WebView and manual GitHub release checks
 - `READ_CALENDAR` for calendar discovery
 - `WRITE_CALENDAR` only for binding target-calendar mode
 - `SYSTEM_ALERT_WINDOW` only for optional overlay selection
@@ -317,7 +317,7 @@ Save as `{{datum}}-{{Ort}}.md`.
 
 ## Profile sharing
 
-Profiles use a versioned JSON format. The current profile schema is version 14. Schemas 1 through 13 remain importable. Missing `confirmBeforeAutoRun` values default to `true`; disabling the checkbox restores the previous automatic behavior. Exports explicitly include defaults. Profiles can be copied, exported, shared and imported on another device. Unknown future fields are ignored where possible for forward compatibility.
+Profiles use a versioned JSON format. The current profile schema is version 14. Schemas 1 through 13 remain importable. The file picker accepts UTF-8 profiles up to 4 MiB. Missing `confirmBeforeAutoRun` values default to `true`; disabling the checkbox restores the previous automatic behavior. Exports explicitly include defaults. Profiles can be copied, exported, shared and imported on another device. Unknown future fields are ignored where possible for forward compatibility.
 
 ## Android support and build
 
@@ -335,9 +335,9 @@ gradle :app:testLightDebugUnitTest :app:testFullDebugUnitTest :app:lintLightDebu
 
 GitHub Actions runs security checks, icon-format checks, unit tests and Android Lint for both editions, then builds separate light and full debug APKs for pull requests and pushes to `main`.
 
-## F-Droid direction
+## F-Droid preparation
 
-The project is designed to remain suitable for F-Droid: Apache-2.0 license, no proprietary SDK, no telemetry, no remote profile service, local inspectable profile files and Fastlane-compatible metadata. Release signing, reproducible-release verification, screenshots, changelogs, tags and final store metadata remain before an initial F-Droid submission.
+See the [Light build recipe and submission checklist](distribution/fdroid/README.md). Debug APKs are for testing only.
 
 ## License
 
