@@ -1,3 +1,5 @@
-ShareParser verarbeitet Text, der aus anderen Android-Apps geteilt wird. Wiederverwendbare Profile erkennen ähnliche Eingaben, extrahieren Werte über Muster und reguläre Ausdrücke und können daraus vorausgefüllte Kalendereinträge, URLs oder neu aufgebaute Texte erzeugen.
+Teile eine Buchungsbestätigung, eine E-Mail oder eine Textdatei mit ShareParser. Lokale Profile erkennen passende Inhalte und lesen zum Beispiel Datum, Ort und Buchungsnummer aus. Erstelle daraus einen Kalendereintrag, öffne einen Link oder teile einen neu zusammengesetzten Text.
 
-Die Verarbeitung erfolgt lokal. ShareParser enthält keine Werbung, Analyse- oder Tracking-SDKs und fordert keinen Internetzugriff an.
+Erstelle Regeln im visuellen Editor oder verwende reguläre Ausdrücke. Prüfe Profile mit lokalen Beispielen, ohne Aktionen auszulösen. Profile lassen sich als JSON austauschen.
+
+Die Texterkennung läuft auf deinem Gerät. Konfigurierte Webhooks können Daten automatisch an ausgewählte Ziele senden. Prüfe importierte Profile vor der Verwendung. Die Webansicht und die manuelle Versionsprüfung über GitHub nutzen ebenfalls das Internet. Die App enthält keine Werbung und kein Tracking.

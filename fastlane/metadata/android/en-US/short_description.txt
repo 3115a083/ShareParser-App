@@ -1,1 +1,1 @@
-Parse shared text and transform it into useful Android actions.
+Turn shared text into calendar events, links and messages

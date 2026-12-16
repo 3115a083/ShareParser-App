@@ -7,10 +7,12 @@ import java.io.File
 import java.util.UUID
 
 class ProfileRepository(context: Context) {
+    companion object { private val writeLock = Any() }
     private val appContext = context.applicationContext
 
     private val json = Json {
         prettyPrint = true
+        encodeDefaults = true
         ignoreUnknownKeys = true
         classDiscriminator = "type"
     }
@@ -18,22 +20,43 @@ class ProfileRepository(context: Context) {
     private val failureFile get() = File(appContext.filesDir, "failure.json")
     private val settingsFile get() = File(appContext.filesDir, "settings.json")
 
-    fun profiles(): List<Profile> = runCatching {
-        if (!file.exists()) emptyList() else json.decodeFromString<List<Profile>>(file.readText())
-    }.getOrDefault(emptyList())
-
-    fun save(profile: Profile) {
-        val updated = profiles().filterNot { it.id == profile.id } + profile
-        writeAtomic(file, json.encodeToString(updated))
+    fun readProfiles(): List<Profile> = synchronized(writeLock) {
+        val source = android.util.AtomicFile(file)
+        if (!file.exists() && !File(file.path + ".bak").exists()) emptyList()
+        else json.decodeFromString<List<Profile>>(source.readFully().decodeToString(throwOnInvalidSequence = true))
     }
 
-    fun setEnabled(id: String, enabled: Boolean) {
-        val profile = profiles().firstOrNull { it.id == id } ?: return
-        save(profile.copy(enabled = enabled))
+    // Read-only share paths fail closed. No writer may use this fallback.
+    fun profiles(): List<Profile> = try { readProfiles() } catch (_: Exception) { emptyList() }
+
+    private fun updateProfiles(change: (List<Profile>) -> List<Profile>) =
+        commitProfiles(writeLock, ::readProfiles, change) { updated ->
+            val storage = android.util.AtomicFile(file)
+            val bytes = json.encodeToString(updated).toByteArray()
+            val stream = storage.startWrite()
+            try {
+                stream.write(bytes)
+                stream.fd.sync()
+                storage.finishWrite(stream)
+            } catch (failure: Exception) {
+                storage.failWrite(stream)
+                throw failure
+            }
+            check(storage.readFully().contentEquals(bytes))
+        }
+
+    fun save(profile: Profile) = updateProfiles { profiles ->
+        profiles.filterNot { it.id == profile.id } + profile
+    }
+
+    fun setEnabled(id: String, enabled: Boolean) = updateProfiles { profiles ->
+        val profile = profiles.firstOrNull { it.id == id }
+        if (profile == null) profiles else profiles.filterNot { it.id == id } + profile.copy(enabled = enabled)
     }
 
     fun delete(id: String) {
-        writeAtomic(file, json.encodeToString(profiles().filterNot { it.id == id }))
+        updateProfiles { profiles -> profiles.filterNot { it.id == id } }
+        ProfileExampleStore(appContext).delete(id)
     }
 
     fun create(name: String): Profile = Profile(id = UUID.randomUUID().toString(), name = name)
@@ -42,7 +65,7 @@ class ProfileRepository(context: Context) {
 
     fun decodeBundle(text: String, assignNewId: Boolean = false): Profile {
         val bundle = json.decodeFromString<ProfileBundle>(text)
-        require(bundle.schemaVersion in 1..7) { "Unsupported profile schema ${bundle.schemaVersion}" }
+        require(bundle.schemaVersion in 1..14) { "Unsupported profile schema ${bundle.schemaVersion}" }
         return if (assignNewId) bundle.profile.copy(id = UUID.randomUUID().toString()) else bundle.profile
     }
 
@@ -64,7 +87,7 @@ class ProfileRepository(context: Context) {
         if (!failureFile.exists()) null else json.decodeFromString<FailureReport>(failureFile.readText())
     }.getOrNull()
 
-    private fun writeAtomic(target: File, content: String) {
+    private fun writeAtomic(target: File, content: String): Unit = synchronized(writeLock) {
         val temp = File(target.parentFile, target.name + ".tmp")
         temp.writeText(content)
         if (!temp.renameTo(target)) {
