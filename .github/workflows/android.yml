@@ -111,12 +111,12 @@ jobs:
         with:
           name: ShareParser-light-debug-TEST-ONLY
           path: app/build/outputs/apk/light/debug/app-light-debug.apk
-          retention-days: 7
+          retention-days: 3
           if-no-files-found: error
       - name: Upload full debug APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ShareParser-full-debug-TEST-ONLY
           path: app/build/outputs/apk/full/debug/app-full-debug.apk
-          retention-days: 7
+          retention-days: 3
           if-no-files-found: error
